@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glass box GPT</title>
+<meta name="claude:search" content="A website for a small GPT language model trained on Shakespeare that runs in the browser. Type a prompt, watch it write, click any word to see what each layer predicts, and switch attention heads on and off. Theatre look: velvet red, limelight yellow, old printed type. Also: transformer visualizer, logit lens, attention explorer, interpretability demo.">
+<style>
+@font-face { font-family:"IM Fell DW Pica"; src:url(fonts/fell.woff2) format("woff2"); font-display:swap }
+@font-face { font-family:Figtree; src:url(fonts/figtree.woff2) format("woff2"); font-weight:300 900; font-display:swap }
+/* Change the site's colours and fonts here. */
+:root { color-scheme:light dark;
+  --velvet:#7d0f2b; --velvet-deep:#560619; --limelight:#e6f58c; --paper:#fff7f7; --ink:#2a0710;
+  --bg:light-dark(#ffffff,#1c060c); --text:light-dark(#2a0710,#fbe9ec); --soft:light-dark(#6e4450,#d3a9b3);
+  --line:light-dark(#ecd3d9,#4a1c28); --accent:light-dark(#7d0f2b,#ff8fa6);
+  --display:"IM Fell DW Pica",Georgia,serif; --body:Figtree,system-ui,sans-serif }
+:root[data-theme=light] { color-scheme:light } :root[data-theme=dark] { color-scheme:dark }
+* { box-sizing:border-box; min-width:0 }
+html { scroll-behavior:smooth; scroll-padding-top:16px }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.55 var(--body); overflow-x:clip }
+.band { padding:clamp(40px,6vw,84px) max(5vw,16px,calc(50vw - 620px)) }
+h1,h2 { font:400 clamp(34px,4.6vw,52px)/1.05 var(--display); margin:0 0 14px; text-wrap:balance }
+h2 { font-size:clamp(30px,3.6vw,42px) } h3 { font:700 17px/1.3 var(--body); margin:0 0 4px }
+p { margin:0 0 16px; max-width:66ch } a { color:inherit }
+button,textarea,input { font:inherit; color:inherit }
+button { cursor:pointer; min-height:44px; border-radius:6px; padding:8px 18px; border:1px solid currentColor; background:none; font-weight:500 }
+button:disabled { opacity:.5; cursor:default }
+:focus-visible { outline:3px solid var(--limelight); outline-offset:2px; box-shadow:0 0 0 2px var(--ink) }
+.row { display:flex; flex-wrap:wrap; gap:10px; align-items:center } .scroll { overflow-x:auto }
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important } html { scroll-behavior:auto } }
+</style>
+</head>
+<body>
+
+<style>
+#top { color:#fff; padding-top:0; padding-bottom:clamp(36px,5vw,64px);
+  background:linear-gradient(90deg,transparent,var(--velvet) 22%,var(--velvet) 78%,transparent),
+    repeating-linear-gradient(90deg,var(--velvet-deep) 0,var(--velvet) 26px,#96183a 40px,var(--velvet-deep) 64px) }
+nav { display:flex; flex-wrap:wrap; gap:4px 24px; align-items:center; padding:18px 0 clamp(20px,3.5vw,44px) }
+nav b { font:400 23px/1 var(--display); margin-right:auto }
+nav a { text-decoration:none; padding:10px 0 } nav a:hover { text-decoration:underline; text-underline-offset:5px }
+.stage { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(24px,4vw,56px); align-items:start }
+#prompt { display:block; width:100%; resize:vertical; background:#0003; border:1px solid #ffffff80; border-radius:6px; padding:12px 14px; font:20px/1.4 var(--display) }
+.stage label { font-weight:500 }
+#go { background:var(--limelight); color:var(--ink); border-color:var(--limelight); font-weight:700; padding-inline:26px }
+#presets button { border-color:#ffffff80; padding:6px 14px; font-weight:400 }
+input[type=range] { width:120px; height:44px; accent-color:var(--limelight); vertical-align:middle }
+.sheet { background:var(--paper); color:var(--ink); border-radius:2px; padding:22px 26px; margin-top:18px; box-shadow:0 18px 30px -12px #2a0710b0 }
+.text { font:21px/1.5 var(--display); white-space:pre-wrap; overflow-wrap:anywhere; cursor:pointer }
+.sheet .text { height:290px; overflow-y:auto }
+.text span { border-radius:3px; padding-block:2px } .text .p { font-weight:700 }
+.text span:hover { text-decoration:underline } .text .on { background:var(--velvet)!important; color:#fff }
+#status { min-height:25px; margin:12px 0 0; color:#ffe1e7 }
+/* the glass box: four plates with limelight falling through them */
+.box { position:relative; padding:0 0 8px; isolation:isolate }
+.box::before { content:""; position:absolute; inset:34px 4% 96px; z-index:-1; clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);
+  background:linear-gradient(#e6f58cb0,#e6f58c30) }
+.in { text-align:center; font:30px/1.2 var(--display); margin:0 0 18px; max-width:none }
+.in span { display:inline-block; background:var(--limelight); color:var(--ink); border-radius:4px; padding:4px 16px; white-space:pre; max-width:100%; overflow:hidden; text-overflow:ellipsis; vertical-align:top }
+.plate { padding:14px 18px 20px; margin-bottom:20px; border-radius:5px;
+  background:linear-gradient(115deg,#ffffff4d,#ffffff1f 45%,#ffffff38); border:1px solid #ffffff73; border-bottom:5px solid #ffffff59;
+  box-shadow:0 14px 20px -12px #2a071099 }
+.plate > div:first-child { font-size:14px; margin-bottom:5px }
+.guess { display:flex; gap:6px }
+.guess div { flex:1 1 0; background:#3d04129e; border-radius:3px; padding:10px 11px; overflow:hidden; white-space:pre; transition:flex-grow .25s }
+.guess div:first-child { background:var(--paper); color:var(--ink) }
+.guess b { display:block; font:400 25px/1.25 var(--display); overflow:hidden; text-overflow:ellipsis } .guess i { font:14px/1.2 var(--body) }
+.plate:last-child { background:var(--limelight); color:var(--ink); border-color:var(--limelight); border-bottom-color:#bccb5c }
+.plate:last-child .guess div { background:#2a07101c } .plate:last-child .guess div:first-child { background:var(--velvet); color:#fff }
+@media (max-width:640px) { .stage { grid-template-columns:minmax(0,1fr) } .sheet .text { height:230px } nav b { width:100% } nav { gap:0 20px } }
+</style>
+<header id="top" class="band">
+  <nav><b>Glass box GPT</b><a href="#heads">Heads</a><a href="#results">Results</a><a href="#inside">How it works</a><a href="#run">Run it</a><a class="repo" hidden>GitHub</a></nav>
+  <div class="stage">
+    <div>
+      <h1>A tiny GPT that writes Shakespeare and shows its working</h1>
+      <p>Built from scratch and running in your browser right now. Give it an opening line, then click any word it writes.</p>
+      <label for="prompt">Opening line</label>
+      <textarea id="prompt" rows="2" spellcheck="false">ROMEO:
+What say you</textarea>
+      <div class="row" style="margin-top:12px"><button id="go" disabled>Write</button>
+        <label>Boldness <input id="temp" type="range" min="0.2" max="1.4" step="0.1" value="0.8"></label></div>
+      <div id="presets" class="row" style="margin-top:12px"></div>
+      <div class="sheet"><div id="text" class="text" tabindex="0" role="group" aria-label="Text. Use the left and right arrow keys to move between tokens."></div></div>
+      <p id="status" role="status">Loading the model…</p>
+    </div>
+    <div class="box" aria-live="off">
+      <p class="in">After <span id="after">…</span></p>
+      <div id="plates"></div>
+      <p style="margin:18px 0 0">Each plate is one layer of the model, showing its best guesses for what comes next. The last plate is the real prediction.</p>
+    </div>
+  </div>
+</header>
+
+<style>
+#heads .cols { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:clamp(28px,5vw,72px); align-items:start }
+#strip { font-size:19px; padding:14px 0; margin:0 0 18px; border-block:1px solid var(--line) }
+#grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px }
+.head canvas { display:block; width:100%; aspect-ratio:1; image-rendering:pixelated }
+.head .look { display:block; width:100%; padding:0; border:2px solid var(--line); border-radius:3px; overflow:hidden }
+.head .look[aria-pressed=true] { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent) }
+.head.off canvas { opacity:.18 }
+.head .sw { display:flex; width:100%; justify-content:space-between; align-items:center; gap:4px; border:0; padding:4px 0; font-size:14px }
+.sw i { flex:none; width:34px; height:20px; border-radius:10px; background:var(--accent); position:relative }
+.sw i::after { content:""; position:absolute; width:14px; height:14px; border-radius:50%; background:var(--bg); top:3px; right:3px }
+.off .sw i { background:var(--soft) } .off .sw i::after { right:17px }
+.cmp { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; margin:18px 0 }
+.cmp .g { display:grid; grid-template-columns:5.2em 1fr; gap:8px; align-items:center; padding:3px 0 }
+.g b { font:400 19px/1.3 var(--display); white-space:pre; overflow:hidden; text-overflow:ellipsis }
+.g span { display:block; height:22px; border-radius:2px; background:var(--accent) } .g div { display:flex; gap:7px; align-items:center; font-size:14px }
+@media (max-width:820px) { #heads .cols { grid-template-columns:minmax(0,1fr) } }
+@media (max-width:480px) { #grid { gap:8px } .head .sw { flex-direction:column; align-items:flex-start } }
+</style>
+<section id="heads" class="band">
+  <h2>Switch off a head and see what breaks</h2>
+  <div class="cols">
+    <div>
+      <p>An attention head decides which earlier words to look at. This model has 16. Pick a map to shade the text by where that head looks, or flip its switch to remove it.</p>
+      <div id="strip" class="text" aria-hidden="true"></div>
+      <p id="note"></p>
+      <div class="cmp"><div><h3>All heads on</h3><div id="base"></div></div><div><h3 id="nowtitle"></h3><div id="now"></div></div></div>
+      <div class="row"><button id="rewrite" disabled>Write with these heads</button><button id="allon">All on</button><button id="alloff">All off</button></div>
+    </div>
+    <div>
+      <div id="grid"></div>
+      <p style="color:var(--soft);margin-top:12px">In each map, a row is a word and a column is an earlier word it can look at. Darker means more attention.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+#results { background:var(--limelight); color:var(--ink) } #results :focus-visible { outline-color:var(--velvet) }
+.two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(28px,5vw,72px); margin-top:26px }
+.bar { margin-bottom:14px } .bar div { height:34px; background:#2a071030; border-radius:2px; margin-top:4px } .bar.me div { background:var(--velvet) }
+.bar span { display:flex; justify-content:space-between; gap:12px } .bar.me span { font-weight:700 }
+#curve { display:block; width:100%; height:270px; overflow:visible } #curve text { font:14px var(--body); fill:var(--ink) }
+.finds { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(20px,3vw,44px); margin-top:44px }
+.finds b { display:block; font:400 46px/1 var(--display); margin-bottom:8px } .finds p { margin:0 }
+@media (max-width:700px) { .two,.finds { grid-template-columns:minmax(0,1fr) } }
+</style>
+<section id="results" class="band">
+  <h2>It beats simple word-pair statistics by a wide margin</h2>
+  <p>Loss measures how surprised a model is by text it has never seen, so lower is better. All scores are on the last 10% of Tiny Shakespeare, held out from training.</p>
+  <div class="two">
+    <div><h3>Loss on unseen text, nats per token</h3><div id="bars" style="margin-top:14px"></div></div>
+    <div><h3>Loss during training</h3><svg id="curve" role="img" aria-label="Training and unseen-text loss falling over 4,000 steps"></svg></div>
+  </div>
+  <div class="finds" id="finds"></div>
+</section>
+
+<style>
+#steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(20px,3vw,40px); padding:0; margin:28px 0 48px; list-style:none }
+#steps li { border-top:5px solid var(--accent); padding-top:14px } #steps p,#limits p { margin:0; color:var(--soft) }
+#limits { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px clamp(28px,5vw,72px) }
+@media (max-width:800px) { #steps { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media (max-width:520px) { #steps,#limits { grid-template-columns:minmax(0,1fr) } }
+</style>
+<section id="inside" class="band">
+  <h2>How it works</h2>
+  <ol id="steps">
+    <li><h3>Text becomes tokens</h3><p>A tokenizer written from scratch splits text into 512 common pieces, such as “my” or “ea”.</p></li>
+    <li><h3>Heads look back</h3><p>In each of four layers, four attention heads pull in information from earlier tokens. Later ones are hidden.</p></li>
+    <li><h3>Layers refine</h3><p>Each layer adjusts a running summary of 128 numbers per token. The glass plates read that summary after every layer.</p></li>
+    <li><h3>One token is drawn</h3><p>The last summary becomes 512 probabilities. One is drawn at random, and the loop starts again.</p></li>
+  </ol>
+  <h2>What to keep in mind</h2>
+  <div id="limits">
+    <div><h3>It has rhythm, not sense</h3><p>At under a million parameters, it learns the shape of a play but not what the words mean.</p></div>
+    <div><h3>Early plates are rough</h3><p>Only the last layer was trained to be read as a prediction, so treat the first plates as a hint.</p></div>
+    <div><h3>Switching off is a blunt test</h3><p>The model never trained with a head missing, so a change shows influence, not proof of what the head does.</p></div>
+    <div><h3>One training run</h3><p>The results come from a single random seed, and the best checkpoint was picked using the same unseen text.</p></div>
+  </div>
+</section>
+
+<style>
+#run { background:var(--velvet); color:#fff } #run .two { margin-top:0; align-items:center }
+pre { margin:0; background:var(--velvet-deep); border-radius:4px; padding:20px; font:15px/1.7 ui-monospace,Menlo,Consolas,monospace; overflow-x:auto }
+footer { background:var(--velvet-deep); color:#ffe1e7; padding-block:26px!important } footer p { margin:0; max-width:none }
+</style>
+<section id="run" class="band">
+  <div class="two">
+    <div><h2>Run it yourself</h2><p>Training needs no graphics card. It took 23 minutes on two CPU cores. The browser version is checked against PyTorch by the tests.</p>
+      <div class="row"><button id="copy">Copy commands</button><a class="repo" hidden>View the code on GitHub</a></div></div>
+    <pre id="cmd">pip install -r requirements.txt
+python train.py
+python generate.py --prompt "ROMEO:"
+python export_web.py</pre>
+  </div>
+</section>
+<footer class="band"><p>Text data: <a href="https://github.com/karpathy/char-rnn">Tiny Shakespeare</a>, compiled by Andrej Karpathy. Ideas: <a href="https://arxiv.org/abs/1706.03762">Attention Is All You Need</a> and <a href="https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens">the logit lens</a>.</p></footer>
+
+<script src="model.js"></script>
+<script src="weights.js"></script>
+<script>
+{
+// Put your repository address here and the GitHub links appear.
+const REPO = "https://github.com/bharath-korapati/glassbox-gpt";
+for (const a of document.querySelectorAll(".repo")) if (REPO) { a.href = REPO; a.hidden = false; }
+
+const $ = id => document.getElementById(id);
+const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const pct = p => p > .99 ? ">99%" : p < .01 ? "<1%" : Math.round(p * 100) + "%";
+const seeded = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2 ** 32; };
+const copy = async () => {
+  try { await navigator.clipboard.writeText($("cmd").textContent); $("copy").textContent = "Copied"; }
+  catch { $("copy").textContent = "Select the text to copy it"; }
+  setTimeout(() => $("copy").textContent = "Copy commands", 2000);
+};
+$("copy").onclick = copy;
+
+if (!window.GLASSBOX || !window.GlassboxModel) $("status").textContent = "The model is missing from this file. Run python export_web.py, then open docs/index.html.";
+else start(window.GLASSBOX);
+
+function start(D) {
+  const model = new GlassboxModel(D), tok = model.tokenizer, { n_layer: L, n_head: H, block_size: MAX } = model.cfg;
+  const N = L * H, name = i => `Layer ${Math.floor(i / H) + 1}, head ${i % H + 1}`;
+  let mask = Array(N).fill(1), focus = D.heads.heads.reduce((b, h, i, a) => h.loss_increase > a[b].loss_increase ? i : b, 0);
+  let run, base, promptLen = 0, pos = 0, job = 0;   // run uses the switches; base has every head on
+
+  const piece = id => tok.decode([id]);
+  const word = id => piece(id).replace(/\n/g, "⏎").replace(/^ +$/, "space");
+  const allOn = () => mask.every(Boolean);
+
+  // ---- drawing ----
+  function drawText() {
+    const look = run.attn[focus][pos];
+    for (const box of [$("text"), $("strip")]) {
+      while (box.children.length > run.ids.length) box.lastChild.remove();
+      run.ids.forEach((id, i) => {
+        const s = box.children[i] || box.appendChild(make("span")), t = piece(id);
+        if (s.textContent !== t) s.textContent = t;
+        s.className = (i < promptLen ? "p" : "") + (i === pos ? " on" : "");
+        const a = i < pos ? look[i] : 0;
+        s.style.background = a > .02 ? box.id === "text" ? `rgba(125,15,43,${Math.min(.55, a * 1.1)})` : `color-mix(in srgb,var(--accent) ${Math.min(55, a * 110)}%,transparent)` : "";
+      });
+    }
+  }
+  function drawPlates() {
+    $("after").textContent = word(run.ids[pos]).trim();
+    for (let l = 1; l <= L; l++) {
+      const p = $("plates").children[l - 1], g = run.top(pos, l, 4);
+      g.forEach(({ id, p: v }, i) => {
+        const c = p.lastChild.children[i];
+        c.firstChild.textContent = word(id).trim(); c.lastChild.textContent = pct(v);
+        c.style.flexGrow = .45 + 2 * v;
+      });
+    }
+  }
+  function drawHeads() {
+    const bars = (el, r) => el.replaceChildren(...r.top(pos, L, 5).map(({ id, p }) => {
+      const g = make("div", null, "g"), d = make("div"), s = make("span");
+      s.style.width = `calc((100% - 46px)*${p})`; s.style.minWidth = "2px";
+      d.append(s, pct(p)); g.append(make("b", word(id).trim()), d); return g;
+    }));
+    bars($("base"), base); bars($("now"), run);
+    const off = mask.filter(m => !m).length;
+    $("nowtitle").textContent = off ? `${off} off` : "None switched off";
+    const n = run.ids.length, css = getComputedStyle($("grid")), dark = css.color.match(/\d+/)[0] > 128;
+    const note = make("b", name(focus)), h = D.heads.heads[focus];
+    $("note").replaceChildren(note, `: removing it alone adds ${h.loss_increase.toFixed(3)} to the loss on unseen text. Removing all 16 adds ${(D.heads.all_heads_off_loss - D.heads.base_loss).toFixed(3)}.`);
+    [...$("grid").children].forEach((card, i) => {
+      card.classList.toggle("off", !mask[i]);
+      card.children[0].setAttribute("aria-pressed", i === focus);
+      card.children[1].setAttribute("aria-checked", !!mask[i]);
+      const c = card.querySelector("canvas"); c.width = c.height = n;
+      const x = c.getContext("2d");
+      const rgb = dark ? "255,143,166" : "125,15,43";
+      run.attn[i].forEach((row, r) => row.forEach((v, k) => { if (v > .004) { x.fillStyle = `rgba(${rgb},${Math.sqrt(v)})`; x.fillRect(k, r, 1, 1); } }));
+    });
+  }
+  const draw = () => { drawText(); drawPlates(); drawHeads(); };
+
+  // ---- actions ----
+  function rerun(ids) {
+    base = model.run().pushAll(ids);
+    run = allOn() ? base : model.run([...mask]).pushAll(ids);
+  }
+  function load() {                       // read the prompt box; returns false if it is empty
+    let ids = tok.encode($("prompt").value), cut = ids.length > MAX - 32;
+    if (!ids.length) { $("status").textContent = "Type an opening line first."; return false; }
+    if (cut) ids = ids.slice(-(MAX - 32));
+    rerun(ids); promptLen = ids.length; pos = ids.length - 1;
+    $("status").textContent = cut ? `That is longer than the model can read, so it uses the last ${MAX - 32} tokens.` : "";
+    return true;
+  }
+  function stop(msg) {
+    job++; $("go").textContent = "Write"; $("rewrite").disabled = false;
+    if (run) { rerun(run.ids); draw(); }
+    if (msg) $("status").textContent = msg;
+  }
+  function write(seed) {
+    if (!load()) return;
+    const me = ++job, random = seeded(seed), box = $("text");
+    $("go").textContent = "Stop"; $("rewrite").disabled = true;
+    const step = () => {
+      if (me !== job) return;
+      if (run.ids.length >= MAX) return stop(`Finished. The model can hold ${MAX} tokens at once. Click any word to look inside.`);
+      run.push(run.sample(+$("temp").value, 50, random));
+      pos = run.ids.length - 1;
+      drawText(); drawPlates(); box.scrollTop = box.scrollHeight;
+      setTimeout(step, 45);
+    };
+    draw(); step();
+  }
+  const fresh = () => write(Math.random() * 2 ** 31 | 0);
+  const busy = () => $("go").textContent === "Stop";
+  const select = i => { if (busy()) stop("Stopped."); pos = Math.max(0, Math.min(run.ids.length - 1, i)); draw(); $("status").textContent = `Looking at token ${pos + 1} of ${run.ids.length}. Shading shows where ${name(focus).toLowerCase()} looks.`; };
+  const setMask = m => { if (busy()) stop("Stopped."); mask = m; rerun(run.ids); draw(); };
+
+  // ---- build once ----
+  for (let l = 1; l <= L; l++) {
+    const p = make("div", null, "plate"), g = make("div", null, "guess");
+    for (let i = 0; i < 4; i++) { const c = make("div"); c.append(make("b"), make("i")); g.append(c); }
+    p.append(make("div", l === L ? `Layer ${l}, the real prediction` : `Layer ${l}`), g); $("plates").append(p);
+  }
+  for (let i = 0; i < N; i++) {
+    const card = make("div", null, "head"), look = make("button", null, "look"), sw = make("button", null, "sw");
+    look.append(make("canvas")); look.setAttribute("aria-label", `Show where ${name(i).toLowerCase()} looks`);
+    sw.setAttribute("role", "switch"); sw.setAttribute("aria-label", name(i));
+    sw.append(`L${Math.floor(i / H) + 1} H${i % H + 1}`, make("i"));
+    look.onclick = () => { if (busy()) stop("Stopped."); focus = i; draw(); };
+    sw.onclick = () => { focus = i; setMask(mask.map((m, k) => k === i ? +!m : m)); };
+    card.append(look, sw); $("grid").append(card);
+  }
+  for (const [label, text] of [["Juliet", "JULIET:\nO, where is"], ["The king", "KING RICHARD III:\nGive me another horse"], ["A citizen", "First Citizen:\nWe are hungry, and"]]) {
+    const b = make("button", label); b.onclick = () => { $("prompt").value = text; fresh(); }; $("presets").append(b);
+  }
+  for (const id of ["text", "strip"]) $(id).onclick = e => { const i = [...$(id).children].indexOf(e.target); if (i >= 0) select(i); };
+  $("text").onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); select(pos + d); } };
+  $("prompt").oninput = () => { if (busy()) stop(); if (load()) draw(); };
+  $("go").onclick = () => busy() ? stop("Stopped. Click any word to look inside.") : fresh();
+  $("rewrite").onclick = () => { $("top").scrollIntoView(); fresh(); };
+  $("allon").onclick = () => setMask(Array(N).fill(1));
+  $("alloff").onclick = () => setMask(Array(N).fill(0));
+  new MutationObserver(() => run && drawHeads()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => run && drawHeads());
+
+  // ---- results ----
+  const M = D.metrics, B = M.baselines;
+  for (const [label, v, me] of [["Random guess", B.uniform], ["Single-token counts", B.unigram], ["Token-pair counts", B.bigram], ["This GPT", M.best_val, 1]]) {
+    const r = make("div", null, "bar" + (me ? " me" : "")), s = make("span"), b = make("div");
+    s.append(make("span", label), make("span", v.toFixed(2))); b.style.width = 100 * v / B.uniform + "%"; r.append(s, b); $("bars").append(r);
+  }
+  const best = Math.max(...D.heads.heads.map(h => h.loss_increase)), prev = Math.max(...D.heads.heads.map(h => h.previous_token));
+  for (const [big, text] of [
+    ["+" + best.toFixed(3), "Loss added by removing the most important head. No single head is essential; the model spreads the work."],
+    [Math.round(prev * 100) + "%", `Attention the strongest “previous token” head gives to the word just before. Spreading it evenly would give ${Math.round(D.heads.even_previous * 100)}%.`],
+    ["None", "Induction heads, which copy earlier patterns in larger models. They did not form in this one."]]) {
+    const d = make("div"); d.append(make("b", big), make("p", text)); $("finds").append(d);
+  }
+  const svg = $("curve"), curve = () => {
+    const W = svg.clientWidth, Hh = 270, l = 28, r = 12, t = 8, b = 34, S = M.history, top = 6.5, low = 2;
+    const X = s => l + (W - l - r) * s / S.at(-1).step, Y = v => t + (Hh - t - b) * (top - v) / (top - low);
+    const path = k => S.map((h, i) => (i ? "L" : "M") + X(h.step).toFixed(1) + " " + Y(h[k]).toFixed(1)).join("");
+    svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`);
+    svg.innerHTML = [2, 3, 4, 5, 6].map(v => `<path d="M${l} ${Y(v)}H${W - r}" stroke="#2a071030"/><text x="0" y="${Y(v) + 5}">${v}</text>`).join("") +
+      `<path d="${path("train")}" fill="none" stroke="#2a0710" stroke-width="2" stroke-dasharray="5 4"/><path d="${path("val")}" fill="none" stroke="#7d0f2b" stroke-width="4"/>` +
+      `<text x="${W - r}" y="${Y(M.history.at(-1).val) - 12}" text-anchor="end" font-weight="700">Unseen text</text><text x="${W - r}" y="${Y(M.history.at(-1).train) - 8}" text-anchor="end">Training text</text>` +
+      `<text x="${l}" y="${Hh - 6}">Start</text><text x="${W - r}" y="${Hh - 6}" text-anchor="end">${S.at(-1).step.toLocaleString("en")} steps</text>`;
+  };
+  const ro = new ResizeObserver(curve); ro.observe(svg);
+
+  $("go").disabled = false;
+  write(12);
+}
+}
+</script>
+</body>
+</html>

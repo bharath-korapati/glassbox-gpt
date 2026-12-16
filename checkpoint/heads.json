@@ -1,0 +1,120 @@
+{
+  "base_loss": 2.8073329404972527,
+  "all_heads_off_loss": 4.102906372869899,
+  "heads": [
+    {
+      "layer": 0,
+      "head": 0,
+      "loss_increase": 0.00905890235734308,
+      "previous_token": 0.1527947187423706,
+      "induction": 0.0030923115555197
+    },
+    {
+      "layer": 0,
+      "head": 1,
+      "loss_increase": 0.02821229951350457,
+      "previous_token": 0.11710862070322037,
+      "induction": 0.0016185460845008492
+    },
+    {
+      "layer": 0,
+      "head": 2,
+      "loss_increase": 0.016572305729295245,
+      "previous_token": 0.2339709848165512,
+      "induction": 0.000909988593775779
+    },
+    {
+      "layer": 0,
+      "head": 3,
+      "loss_increase": 0.0074790773433366375,
+      "previous_token": 0.22112873196601868,
+      "induction": 0.002153298119083047
+    },
+    {
+      "layer": 1,
+      "head": 0,
+      "loss_increase": 0.008419486633034268,
+      "previous_token": 0.08664781600236893,
+      "induction": 0.00269192922860384
+    },
+    {
+      "layer": 1,
+      "head": 1,
+      "loss_increase": 0.004071743727771526,
+      "previous_token": 0.07096438109874725,
+      "induction": 0.003958084620535374
+    },
+    {
+      "layer": 1,
+      "head": 2,
+      "loss_increase": 0.00832037530091112,
+      "previous_token": 0.09428989887237549,
+      "induction": 0.00041892874287441373
+    },
+    {
+      "layer": 1,
+      "head": 3,
+      "loss_increase": 0.00420866470670056,
+      "previous_token": 0.08584904670715332,
+      "induction": 0.0013900261837989092
+    },
+    {
+      "layer": 2,
+      "head": 0,
+      "loss_increase": 0.007255096102385394,
+      "previous_token": 0.08350066840648651,
+      "induction": 0.0011171225924044847
+    },
+    {
+      "layer": 2,
+      "head": 1,
+      "loss_increase": 0.012035942494088125,
+      "previous_token": 0.09656129777431488,
+      "induction": 0.0006223323289304972
+    },
+    {
+      "layer": 2,
+      "head": 2,
+      "loss_increase": 0.004138919463844815,
+      "previous_token": 0.0841788500547409,
+      "induction": 0.0011325284140184522
+    },
+    {
+      "layer": 2,
+      "head": 3,
+      "loss_increase": 0.007753947936811834,
+      "previous_token": 0.09102319926023483,
+      "induction": 0.0011003579711541533
+    },
+    {
+      "layer": 3,
+      "head": 0,
+      "loss_increase": 0.01563174755812735,
+      "previous_token": 0.06013163551688194,
+      "induction": 0.0030163489282131195
+    },
+    {
+      "layer": 3,
+      "head": 1,
+      "loss_increase": 0.00912212804935919,
+      "previous_token": 0.07390081882476807,
+      "induction": 0.0017563120927661657
+    },
+    {
+      "layer": 3,
+      "head": 2,
+      "loss_increase": 0.014566296573288895,
+      "previous_token": 0.03545637056231499,
+      "induction": 0.010227450169622898
+    },
+    {
+      "layer": 3,
+      "head": 3,
+      "loss_increase": 0.007708428728528283,
+      "previous_token": 0.045601505786180496,
+      "induction": 0.00786120630800724
+    }
+  ],
+  "even_previous": 0.034906670451164246,
+  "even_induction": 0.01076962798833847
+}
