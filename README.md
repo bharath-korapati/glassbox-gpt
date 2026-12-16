@@ -2,6 +2,8 @@
 
 [![tests](https://github.com/bharath-korapati/glassbox-gpt/actions/workflows/tests.yml/badge.svg)](https://github.com/bharath-korapati/glassbox-gpt/actions/workflows/tests.yml)
 
+**[Try the live demo](https://bharath-korapati.github.io/glassbox-gpt/)**
+
 A small GPT written from scratch in PyTorch, with a website where you can watch it think. The tokenizer, attention, KV cache and training loop are all in this repo, with no `transformers` dependency.
 
 ![The website: the model writing, with each layer's predictions beside it](preview.png)
